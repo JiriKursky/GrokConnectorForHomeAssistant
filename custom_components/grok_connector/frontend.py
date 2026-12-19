@@ -6,7 +6,7 @@ from .const import VERSION
 
 
 async def async_register_editor(hass):
-    url = f'/grok_connector/{VERSION}/actions-editor.js'
+    url = f'/grok_connector/{VERSION}-copy2/actions-editor.js'
     await hass.http.async_register_static_paths([
         StaticPathConfig(url,str(Path(__file__).parent / 'frontend/actions-editor.js'),True)
     ])

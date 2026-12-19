@@ -114,7 +114,8 @@
         }
       },
       "options": {
-        "add": "Aktion hinzufügen"
+        "add": "Aktion hinzufügen",
+        "duplicate": "Aktion duplizieren"
       }
     }
   }

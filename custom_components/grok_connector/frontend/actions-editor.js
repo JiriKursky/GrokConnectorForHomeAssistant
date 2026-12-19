@@ -3,6 +3,7 @@
 const DOMAIN = "grok_connector";
 const PLUS = "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z";
 const CLOSE = "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z";
+const COPY = "M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z";
 
 function style(root, key, css) {
   if (root.querySelector(`style[data-grok-${key}]`)) return;
@@ -44,6 +45,37 @@ function addButton(button, label) {
 
 const LIST_SCROLL = `max-height:min(400px,45vh);overflow-y:auto;
   scrollbar-gutter:stable;overscroll-behavior:contain`;
+
+function cloneAction(item) {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+  const copy = structuredClone(item);
+  delete copy.id;
+  return copy;
+}
+
+async function duplicateAction(native, index) {
+  const value = Array.isArray(native.value) ? native.value : [];
+  const source = value[index];
+  const copy = cloneAction(source);
+  if (!copy) return;
+  const next = [...value.slice(0, index + 1), copy, ...value.slice(index + 1)];
+  native.value = next;
+  native.dispatchEvent(new CustomEvent("value-changed", {
+    detail: {value: next},
+    bubbles: true,
+    composed: true,
+  }));
+  await native.updateComplete;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  const root = native.shadowRoot;
+  if (!root) return;
+  const rows = [...root.querySelectorAll("ha-md-list-item")];
+  const items = rows.length ? rows : [...root.querySelectorAll(".items-container .item")];
+  const row = items[index + 1];
+  const edit = row ? [...row.querySelectorAll("ha-icon-button")].find((button) => button.item !== undefined) : null;
+  if (edit) edit.click();
+}
 
 async function refreshActionAfterEdit(native, state, event) {
   if (event.target !== native) return;
@@ -91,10 +123,22 @@ function decorateActions(native, state) {
   `);
   const sortable = root.querySelector("ha-sortable");
   if (sortable && !sortable.disabled) sortable.disabled = true;
-  for (const row of root.querySelectorAll("ha-md-list-item")) {
+  const rows = [...root.querySelectorAll("ha-md-list-item")];
+  const items = rows.length ? rows : [...root.querySelectorAll(".items-container .item")];
+  for (const row of items) {
     const buttons = [...row.querySelectorAll("ha-icon-button")];
     const edit = buttons.find((button) => button.item !== undefined);
-    const remove = buttons.find((button) => button !== edit);
+    const remove = buttons.find((button) => button !== edit && !button.classList.contains("grok-duplicate"));
+    let duplicate = row.querySelector("ha-icon-button.grok-duplicate");
+    if (!duplicate) {
+      duplicate = document.createElement("ha-icon-button");
+      duplicate.path = COPY;
+      duplicate.slot = "end";
+      duplicate.className = "grok-duplicate";
+      if (remove) row.insertBefore(duplicate, remove);
+      else if (edit) row.insertBefore(duplicate, edit.nextSibling);
+      else row.append(duplicate);
+    }
     let icon = row.querySelector("ha-icon.grok-action-icon");
     if (!icon) {
       icon = document.createElement("ha-icon");
@@ -105,11 +149,30 @@ function decorateActions(native, state) {
     const chosen = edit?.item?.icon || "mdi:play";
     if (icon.icon !== chosen) icon.icon = chosen;
     if (remove && remove.path !== CLOSE) remove.path = CLOSE;
-    for (const button of buttons) {
+    if (duplicate.path !== COPY) duplicate.path = COPY;
+    const duplicateLabel = native.localizeValue?.("grok_actions.options.duplicate")
+      || state.hass?.localize?.("ui.common.duplicate") || "Duplicate";
+    if (duplicate.label !== duplicateLabel) duplicate.label = duplicateLabel;
+    if (!duplicate._grokDuplicate) {
+      duplicate._grokDuplicate = true;
+      duplicate.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const currentRows = rows.length
+          ? [...root.querySelectorAll("ha-md-list-item")]
+          : [...root.querySelectorAll(".items-container .item")];
+        const index = currentRows.indexOf(row);
+        if (index >= 0) duplicateAction(native, index);
+      });
+    }
+    for (const button of [edit, duplicate, remove].filter(Boolean)) {
       if (button.disabled !== !!native.disabled) button.disabled = !!native.disabled;
     }
-    if (edit && remove && (edit.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-      row.insertBefore(remove, edit);
+    const ordered = [edit, duplicate, remove].filter(Boolean);
+    for (let i = 1; i < ordered.length; i++) {
+      const prev = ordered[i - 1];
+      const current = ordered[i];
+      if (prev.nextSibling !== current) row.insertBefore(current, prev.nextSibling);
     }
   }
   const button = root.querySelector(".items-container > ha-button");

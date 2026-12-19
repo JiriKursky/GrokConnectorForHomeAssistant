@@ -114,7 +114,8 @@
         }
       },
       "options": {
-        "add": "Afegeix una acció"
+        "add": "Afegeix una acció",
+        "duplicate": "Duplica l’acció"
       }
     }
   }

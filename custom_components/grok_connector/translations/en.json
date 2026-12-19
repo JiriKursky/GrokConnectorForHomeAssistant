@@ -114,7 +114,8 @@
         }
       },
       "options": {
-        "add": "Add action"
+        "add": "Add action",
+        "duplicate": "Duplicate action"
       }
     }
   }

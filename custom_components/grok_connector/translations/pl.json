@@ -114,7 +114,8 @@
         }
       },
       "options": {
-        "add": "Dodaj akcję"
+        "add": "Dodaj akcję",
+        "duplicate": "Duplikuj akcję"
       }
     }
   }

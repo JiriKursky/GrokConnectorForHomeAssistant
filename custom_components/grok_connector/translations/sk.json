@@ -114,7 +114,8 @@
         }
       },
       "options": {
-        "add": "Pridať akciu"
+        "add": "Pridať akciu",
+        "duplicate": "Duplikovať akciu"
       }
     }
   }
